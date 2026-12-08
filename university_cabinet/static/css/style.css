@@ -3,7 +3,7 @@ body {
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
 .navbar {
-  background: linear-gradient(90deg, #0d6efd, #3d8bfd) !important;
+  background: linear-gradient(90deg, #1b3f94, #4f86ec) !important;
 }
 .card {
   border-radius: 0.75rem;
@@ -50,7 +50,7 @@ body:has(.auth-bg) {
   justify-content: center;
   overflow-y: auto;
   font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
-  background: url("images/backgroundphoto.jpg") center bottom / cover no-repeat, linear-gradient(180deg, #d6e4fb 0%, #8db8ee 38%, #3f86b8 62%, #12485f 82%, #081a26 100%);
+  background: url("images/backgroundphoto.jpg") center bottom / cover no-repeat, linear-gradient(180deg, #d6e4fb 0%, #8db8ee 38%, #3b4f6e 62%, #12485f 82%, #081a26 100%);
 }
 .auth-card {
   width: 100%;
@@ -58,7 +58,7 @@ body:has(.auth-bg) {
   padding: 2.4rem 3.4rem 2.2rem;
   border-radius: 24px;
   color: var(--auth-ink);
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.2) 45%, rgba(255, 255, 255, 0.06) 100%);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.834) 0%, rgba(255, 255, 255, 0.478) 45%, rgba(255, 255, 255, 0.06) 100%);
   -webkit-backdrop-filter: blur(26px) saturate(1.15);
   backdrop-filter: blur(26px) saturate(1.15);
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -143,7 +143,7 @@ body:has(.auth-bg) {
   font-size: 1rem;
   font-weight: 500;
   color: #ffffff;
-  background: linear-gradient(180deg, #5d86c4 0%, #86b6f2 100%);
+  background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
   border: 0;
   border-radius: 8px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px rgba(10, 40, 80, 0.25);
@@ -1196,4 +1196,36 @@ body:has(.auth-bg) {
   font-size: 13px;
   color: #71809a;
   margin-top: 4px;
+}
+.sd-activity-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    transition: background-color 0.2s ease;
+}
+
+.sd-activity-item:last-child {
+    border-bottom: none;
+}
+
+.sd-activity-item:hover {
+    background-color: rgba(13, 110, 253, 0.03);
+}
+
+.sd-activity-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.sd-activity-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #1e293b;
+}
+
+.sd-activity-detail {
+    font-size: 0.85rem;
+    color: #64748b;
 }

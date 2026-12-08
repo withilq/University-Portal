@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Queue Chase</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mini_game.css') }}">
+</head>
+<body>
+<main class="game-page">
+  <header class="top">
+    <a href="/">Back to queue</a>
+    <span>Queue Chase</span>
+  </header>
+  <div class="hud" aria-live="off">
+    <span>TIME <b id="time">0.0</b>/15</span>
+    <span>SCORE <b id="score">00000</b></span>
+  </div>
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="stage" id="stage">
+    <canvas id="game" width="160" height="90"
+            data-sprites="{{ url_for('static', filename='game/sprites/') }}"
+            aria-label="Pixel chase game. Tap or press space to jump."></canvas>
+    <div class="overlay" id="ready">
+      <h2>QUEUE CHASE</h2>
+      <p>Tap, click or press Space to jump.<br>Survive 15 seconds.</p>
+      <p class="blink">TAP TO START</p>
+      <small>Playing never changes your queue position.</small>
+    </div>
+    <div class="overlay" id="over" hidden>
+      <h2>GAME OVER</h2>
+      <p>SCORE <b id="overScore">00000</b></p>
+      <button class="btn" type="button" data-restart>Restart</button>
+    </div>
+    <div class="overlay" id="win" hidden>
+      <h2>YOU WIN</h2>
+      <p>SCORE <b id="winScore">00000</b></p>
+      <button class="btn" type="button" data-restart>Play again</button>
+    </div>
+  </div>
+  <noscript>This game needs JavaScript.</noscript>
+</main>
+<script src="{{ url_for('static', filename='css/mini_game.js') }}"></script>
+</body>
+</html>
