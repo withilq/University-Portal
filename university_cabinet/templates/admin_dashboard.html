@@ -72,5 +72,27 @@
             </a>
         </div>
     </div>
+    <h2 class="sd-section-title mt-5">
+        <i class="bi bi-clock-history"></i>
+        Recent Activity
+    </h2>
+    <div class="sd-card p-0 overflow-hidden">
+        {% for item in recent_activities %}
+        <div class="sd-activity-item">
+            <span class="sd-action__icon {{ item.icon_class }}">
+                <i class="bi {{ item.icon }}"></i>
+            </span>
+            <div class="sd-activity-body">
+                <div class="sd-activity-title">{{ item.title }}</div>
+                <div class="sd-activity-detail">{{ item.detail }}</div>
+            </div>
+            <span class="badge {{ item.badge_class }} rounded-pill px-3 py-2">{{ item.type }}</span>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted">
+            No recent activity yet.
+        </div>
+        {% endfor %}
+    </div>
 </div>
 {% endblock %}

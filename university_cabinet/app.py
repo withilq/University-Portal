@@ -1,5 +1,6 @@
 import os
 from functools import wraps
+from sqlalchemy import func
 from flask import Flask, render_template, redirect, url_for, request, flash, abort
 from flask_login import (
     LoginManager, UserMixin, login_user, logout_user,
@@ -9,12 +10,28 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 app = Flask(__name__)
+from game import game_bp
+
+app.register_blueprint(game_bp)
 app.config["SECRET_KEY"] = os.environ.get(
     "SECRET_KEY",
     "dev-secret-deyishdirin"
 )
+from dotenv import load_dotenv
+
+load_dotenv()
+
 basedir = os.path.abspath(os.path.dirname(__file__))
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "university.db")
+
+if os.path.exists("/.dockerenv"):
+    database_url = os.environ.get("DATABASE_URL_DOCKER")
+else:
+    database_url = os.environ.get("DATABASE_URL_WINDOWS")
+
+app.config["SQLALCHEMY_DATABASE_URI"] = (
+    database_url
+    or "sqlite:///" + os.path.join(basedir, "university.db")
+)
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
@@ -50,6 +67,11 @@ class User(UserMixin, db.Model):
     group = db.relationship(
         "Group",
         back_populates="students"
+    )
+    email_notifications = db.Column(
+        db.Boolean,
+        default=True,
+        nullable=False
     )
     grades = db.relationship(
         "Grade",
@@ -311,12 +333,12 @@ def register():
             error = "Password must be at least 6 characters."
         elif password != confirm:
             error = "Passwords do not match."
-        elif User.query.filter_by(
-            username=username
+        elif User.query.filter(
+            func.lower(User.username) == username.casefold()
         ).first():
             error = "This username already exists."
-        elif User.query.filter_by(
-            email=email
+        elif User.query.filter(
+            func.lower(User.email) == email.casefold()
         ).first():
             error = "This email is already registered."
         if error:
@@ -356,8 +378,8 @@ def login():
             "password",
             ""
         )
-        user = User.query.filter_by(
-            username=username
+        user = User.query.filter(
+            func.lower(User.username) == username.casefold()
         ).first()
         if user and user.check_password(password):
             login_user(user)
@@ -404,7 +426,9 @@ def manage_groups():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         if name:
-            existing_group = Group.query.filter_by(name=name).first()
+            existing_group = Group.query.filter(
+                func.lower(Group.name) == name.casefold()
+            ).first()
             if not existing_group:
                 group = Group(name=name)
                 db.session.add(group)
@@ -428,11 +452,15 @@ def add_student_to_group(group_id):
     group = db.session.get(Group, group_id)
     if not group:
         abort(404)
-    student_id = request.form.get("student_id")
-    student = User.query.filter_by(
-        id=student_id,
-        role="student"
-    ).first()
+    student_id = request.form.get("student_id", type=int)
+    student = (
+        User.query.filter_by(
+            id=student_id,
+            role="student"
+        ).first()
+        if student_id
+        else None
+    )
     if student:
         student.group_id = group.id
         db.session.commit()
@@ -459,7 +487,11 @@ def delete_group(group_id):
     group = db.session.get(Group, group_id)
     if not group:
         abort(404)
-    if group.students:
+    if group.students or group.teacher_assignments:
+        flash(
+            "This group cannot be deleted while it still has students or teacher assignments.",
+            "warning"
+        )
         return redirect(url_for("manage_groups"))
     db.session.delete(group)
     db.session.commit()
@@ -472,7 +504,9 @@ def manage_subjects():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         if name:
-            existing_subject = Subject.query.filter_by(name=name).first()
+            existing_subject = Subject.query.filter(
+                func.lower(Subject.name) == name.casefold()
+            ).first()
             if not existing_subject:
                 subject = Subject(name=name)
                 db.session.add(subject)
@@ -639,6 +673,14 @@ def student_dashboard():
         average=average,
         teacher_assignments=teacher_assignments
     )
+@app.route("/student/toggle-notifications", methods=["POST"])
+@role_required("student")
+def toggle_notifications():
+    current_user.email_notifications = not current_user.email_notifications
+    db.session.commit()
+    status_text = "açıldı" if current_user.email_notifications else "bağlandı"
+    flash(f"Email bildirişləri {status_text}.", "info")
+    return redirect(url_for("student_dashboard"))
 @app.route("/teacher")
 @role_required("teacher")
 def teacher_dashboard():
@@ -659,6 +701,37 @@ def teacher_dashboard():
         students=students,
         semesters=semesters
     )
+import smtplib
+from email.message import EmailMessage
+
+
+def send_grade_email(to_email, student_name, subject_name, semester_name, grade_value):
+    mail_server = os.environ.get("MAIL_SERVER")
+    mail_port = int(os.environ.get("MAIL_PORT", 587))
+    mail_username = os.environ.get("MAIL_USERNAME")
+    mail_password = os.environ.get("MAIL_PASSWORD")
+    mail_sender = os.environ.get("MAIL_SENDER", mail_username)
+
+    if not all([mail_server, mail_username, mail_password, to_email]):
+        return
+
+    msg = EmailMessage()
+    msg["Subject"] = f"New Grade: {subject_name}  semester: {semester_name}"
+    msg["From"] = mail_sender
+    msg["To"] = to_email
+    msg.set_content(
+    f"Hello {student_name},\n\n"
+    f"Your grade has been updated:\n"
+    f"Subject: {subject_name}\n"
+    f"Semester: {semester_name}\n"
+    f"New Grade: {grade_value}\n\n"
+    f"Please check your student account for details.\n"
+     )
+
+    with smtplib.SMTP(mail_server, mail_port, timeout=10) as server:
+        server.starttls()
+        server.login(mail_username, mail_password)
+        server.send_message(msg)
 @app.route("/teacher/grade", methods=["POST"])
 @role_required("teacher")
 def save_grade():
@@ -754,7 +827,19 @@ def save_grade():
                 "success"
             )
         db.session.commit()
-    return redirect(
+
+        try:
+            send_grade_email(
+                to_email=student.email,
+                student_name=student.username,
+                subject_name=assignment.subject.name,
+                semester_name=semester.name,
+                grade_value=grade_value
+            )
+        except Exception as e:
+            app.logger.warning(f"Email gonderile bilmedi: {e}")
+
+        return redirect(
         url_for("teacher_dashboard")
     )
 @app.route("/admin")
@@ -774,6 +859,58 @@ def admin_dashboard():
         teacher_count=teacher_count,
         group_count=group_count,
         subject_count=subject_count
+    )
+def admin_dashboard():
+    student_count = User.query.filter_by(
+        role="student"
+    ).count()
+    teacher_count = User.query.filter_by(
+        role="teacher"
+    ).count()
+    group_count = Group.query.count()
+    subject_count = Subject.query.count()
+
+    # --- BURA YAPIŞDIR ---
+    recent_activities = []
+
+    for student in User.query.filter_by(role="student").order_by(User.id.desc()).limit(2).all():
+        detail_text = f"{student.username} — {student.group.name}" if student.group else student.username
+        recent_activities.append({
+            "title": "New student registered",
+            "detail": detail_text,
+            "type": "Student",
+            "icon": "bi-mortarboard",
+            "icon_class": "bg-primary-subtle text-primary",
+            "badge_class": "bg-primary-subtle text-primary"
+        })
+
+    for group in Group.query.order_by(Group.id.desc()).limit(2).all():
+        recent_activities.append({
+            "title": "Group created",
+            "detail": group.name,
+            "type": "Group",
+            "icon": "bi-people",
+            "icon_class": "bg-success-subtle text-success",
+            "badge_class": "bg-success-subtle text-success"
+        })
+
+    for subject in Subject.query.order_by(Subject.id.desc()).limit(2).all():
+        recent_activities.append({
+            "title": "Subject added",
+            "detail": subject.name,
+            "type": "Subject",
+            "icon": "bi-book",
+            "icon_class": "bg-warning-subtle text-warning",
+            "badge_class": "bg-warning-subtle text-warning"
+        })
+
+    return render_template(
+        "admin_dashboard.html",
+        student_count=student_count,
+        teacher_count=teacher_count,
+        group_count=group_count,
+        subject_count=subject_count,
+        recent_activities=recent_activities  # <-- bu sətri də əlavə et
     )
 @app.errorhandler(403)
 def forbidden(_):
