@@ -132,6 +132,6 @@ It helps check:
 
 ## Author
 
-Developed by a university IT student.
+Developed by İlqare(me) - [İlqare's GitHub](https://github.com/withilq)
 
 GitHub: https://github.com/withilq/University-Portal
